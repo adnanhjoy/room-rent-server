@@ -1,4 +1,4 @@
-import { Body, Controller, HttpStatus, Post, Res } from '@nestjs/common';
+import { Body, Controller, Headers, HttpStatus, Post, Res } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { CreateUserDto, LoginUserDto } from 'src/user/dto/user.dto';
 import { Response } from 'express';
@@ -10,8 +10,17 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('/create')
-  async userCreate(@Body() payload: CreateUserDto, @Res() res: Response) {
-    const result = await this.authService.createUser(payload);
+  async userCreate(
+    @Body() payload: CreateUserDto,
+    @Res() res: Response,
+    @Headers('authorization') authorization?: string,
+    @Headers('secretkey') secretKey?: string,
+  ) {
+    const result = await this.authService.createUser(
+      payload,
+      authorization,
+      secretKey,
+    );
 
     sendResponse(res, {
       success: true,
