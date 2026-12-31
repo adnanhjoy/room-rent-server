@@ -41,8 +41,30 @@ export class AuthService {
     }
   }
 
+  // role is read from the database, not from the token
+  private async isAdminRequest(authorization?: string): Promise<boolean> {
+    if (!authorization) return false;
+    const token = authorization.replace(/^Bearer /, '');
+    try {
+      const decoded = jwt.verify(
+        token,
+        process.env.JWT_SECRET as string,
+      ) as jwt.JwtPayload;
+      const user = await this.userModel
+        .findById(decoded.userId as string)
+        .exec();
+      return user?.role === 'admin' || user?.role === 'superadmin';
+    } catch {
+      return false;
+    }
+  }
+
   // create user
-  async createUser(createUserDto: CreateUserDto): Promise<{ token: string }> {
+  async createUser(
+    createUserDto: CreateUserDto,
+    authorization?: string,
+    secretKey?: string,
+  ): Promise<{ token: string }> {
     const { name, email, password, role } = createUserDto || {};
 
     this.validatePassword(password);
@@ -64,6 +86,13 @@ export class AuthService {
             'Only one superadmin is allowed',
           );
         }
+
+        if (!process.env.SUPER_SECRET || secretKey !== process.env.SUPER_SECRET) {
+          throw new ApiError(
+            HttpStatus.FORBIDDEN,
+            'Invalid or missing key for superadmin creation',
+          );
+        }
       }
 
       if (role === 'admin') {
@@ -74,6 +103,13 @@ export class AuthService {
           throw new ApiError(
             HttpStatus.FORBIDDEN,
             'Superadmin must exist before creating an admin',
+          );
+        }
+
+        if (!(await this.isAdminRequest(authorization))) {
+          throw new ApiError(
+            HttpStatus.FORBIDDEN,
+            'Only an admin can create an admin account',
           );
         }
       }
